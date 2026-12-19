@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Первый код</title>
+<meta name="claude:search" content="Мини-апп для Telegram-бота: вводишь код или слово, и если ты первый, он закрепляется за тобой. Можно переслать карточку-пруф. Повторно один и тот же код занять нельзя. Тёмный интерфейс, список последних кодов.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#f4f5f9;--card:#fff;--tx:#14161f;--mut:#6b7185;--ac:#2a7bf6;--ok:#1fa35c;--bad:#e0443e;--bd:#e3e6ee;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1117;--card:#1a1d27;--tx:#eef0f6;--mut:#8f96ab;--bd:#2a2e3c}}
+:root[data-theme="dark"]{--bg:#0f1117;--card:#1a1d27;--tx:#eef0f6;--mut:#8f96ab;--bd:#2a2e3c}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:480px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:24px;margin:8px 0 4px}p.s{color:var(--mut);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:16px;margin-bottom:14px}
+input{width:100%;padding:14px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font-size:17px;margin-bottom:10px}
+button{width:100%;padding:14px;border:0;border-radius:12px;background:var(--ac);color:#fff;font-size:16px;font-weight:600;cursor:pointer}
+button.g{background:var(--bg);color:var(--tx);border:1px solid var(--bd);margin-top:8px}
+button:disabled{opacity:.5}
+.res{display:none}.proof{border:2px solid var(--ok)}.taken{border:2px solid var(--bad)}
+.big{font-size:22px;font-weight:700;word-break:break-all;margin:6px 0}
+.m{color:var(--mut);font-size:14px}.tag{font-weight:700}.ok{color:var(--ok)}.bad{color:var(--bad)}
+ul{list-style:none;padding:0;margin:0}li{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--bd);font-size:14px}li:last-child{border:0}
+li b{word-break:break-all}li span{color:var(--mut);white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<h1>🏁 Первый код</h1>
+<p class="s">Введи код или слово. Кто первый — того и код.</p>
+<div class="card">
+<input id="name" placeholder="Твоё имя" maxlength="30" autocomplete="off">
+<input id="code" placeholder="Код или слово" maxlength="60" autocomplete="off">
+<button id="go">Занять код</button>
+</div>
+<div id="res" class="card res"></div>
+<div class="card"><b>Последние занятые</b><ul id="list"><li><span>Загрузка…</span></li></ul></div>
+</main>
+<script>
+const tg=window.Telegram&&Telegram.WebApp;
+try{tg&&tg.ready();tg&&tg.expand()}catch(e){}
+const $=id=>document.getElementById(id);
+const tgUser=tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user;
+let saved="";try{saved=localStorage.getItem("fc_name")||""}catch(e){}
+$("name").value=(tgUser&&(tgUser.first_name||tgUser.username))||saved;
+const holder="h"+Math.random().toString(36).slice(2)+Date.now().toString(36);
+let db=null;
+const norm=s=>s.trim().toLowerCase().replace(/\s+/g," ");
+function hid(s){let a=2166136261,b=5381;for(const c of s){a=Math.imul(a^c.codePointAt(0),16777619)>>>0;b=(Math.imul(b,33)^c.codePointAt(0))>>>0}return"c"+a.toString(36)+b.toString(36)}
+const fmt=t=>new Date(t).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",second:"2-digit"});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function show(cls,html,d){const r=$("res");r.className="card "+cls;r.style.display="block";r.innerHTML=html;
+ if(d){const sh=document.createElement("button");sh.textContent="📤 Переслать пруф";sh.onclick=()=>share(d);r.appendChild(sh);
+  const cp=document.createElement("button");cp.className="g";cp.textContent="Скопировать";cp.onclick=async()=>{try{await navigator.clipboard.writeText(txt(d));cp.textContent="Скопировано ✓"}catch(e){cp.textContent="Не вышло скопировать"}};r.appendChild(cp)}}
+const txt=d=>"🏁 ПРУФ: код «"+d.code+"» первым занял "+d.name+"\n🕐 "+fmt(d.ts)+"\n🔖 №"+d.pid;
+function share(d){const t=txt(d);
+ if(tg&&tg.initData){try{tg.openTelegramLink("https://t.me/share/url?url=%20&text="+encodeURIComponent(t));return}catch(e){}}
+ if(navigator.share){navigator.share({text:t}).catch(()=>{});return}
+ window.open("https://t.me/share/url?url=%20&text="+encodeURIComponent(t),"_blank")}
+function esc(s){const d=document.createElement("div");d.textContent=s;return d.innerHTML}
+function card(d,mine){return '<div class="tag '+(mine?"ok":"bad")+'">'+(mine?"✅ Ты первый!":"⛔ Код уже занят")+'</div><div class="big">'+esc(d.code)+'</div><div class="m">Занял: <b>'+esc(d.name)+'</b><br>'+esc(fmt(d.ts))+'<br>№ '+esc(d.pid)+'</div>'}
+async function claim(){
+ const name=$("name").value.trim()||"Аноним",raw=$("code").value;
+ if(!norm(raw)){show("taken","Введи код");return}
+ if(!db){show("taken","Нет доступа к общей базе — открой апп через ссылку, где у тебя есть права на запись.");return}
+ try{localStorage.setItem("fc_name",name)}catch(e){}
+ $("go").disabled=true;
+ try{
+  const ref=db.doc("codes/"+hid(norm(raw)));
+  let s=await ref.get();
+  if(!s.exists){
+   const a=await ref.acquire({holder,ttlMs:5000});
+   if(!a.acquired){await sleep(1200)}
+   else{s=await ref.get();
+    if(!s.exists){const d={code:raw.trim(),name,ts:Date.now(),holder,pid:Math.random().toString(36).slice(2,8).toUpperCase()};await ref.set(d)}}
+   s=await ref.get()}
+  const d=s.exists&&s.data();
+  if(d&&d.holder===holder)show("proof",card(d,true),d);
+  else if(d)show("taken",card(d,false));
+  else show("taken","Кто-то занимает этот код прямо сейчас, попробуй ещё раз.");
+ }catch(e){show("taken","Ошибка: "+esc(e.message||e.code||"не удалось"))}
+ $("go").disabled=false}
+$("go").onclick=claim;
+$("code").addEventListener("keydown",e=>{if(e.key==="Enter")claim()});
+(async()=>{
+ try{const c=await claude.use("db");db=c}catch(e){}
+ if(!db){$("list").innerHTML="<li><span>База недоступна</span></li>";return}
+ let t=setTimeout(()=>{$("list").innerHTML="<li><span>Не удаётся загрузить список</span></li>"},10000);
+ db.collection("codes").orderBy("ts","desc").limit(15).onSnapshot(q=>{clearTimeout(t);const l=$("list");l.innerHTML="";
+  if(q.empty){l.innerHTML="<li><span>Пока никто ничего не занял</span></li>";return}
+  q.docs.forEach(x=>{const d=x.data(),li=document.createElement("li"),b=document.createElement("b"),sp=document.createElement("span");
+   b.textContent=d.code;sp.textContent=d.name;li.append(b,sp);l.appendChild(li)})},e=>{clearTimeout(t);$("list").innerHTML="<li><span>Не удалось загрузить</span></li>"});
+})();
+</script>
+</body>
+</html>
